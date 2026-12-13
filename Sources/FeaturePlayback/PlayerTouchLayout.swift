@@ -97,6 +97,16 @@ extension View {
             .frame(minWidth: 44, minHeight: 44)
             .fixedSize(horizontal: true, vertical: false)
     }
+
+    /// A labeled panel action that stretches to the width its column offers, so
+    /// a stack of them shares one width. The column itself sizes to its widest
+    /// label; see the Info card's touch action column.
+    func playerTouchPanelWideAction() -> some View {
+        buttonStyle(PlayerTouchPanelActionStyle())
+            .controlSize(.regular)
+            .buttonBorderShape(.capsule)
+            .frame(minWidth: 44, maxWidth: .infinity, minHeight: 44)
+    }
 }
 
 private struct PlayerTouchPanelActionStyle: PrimitiveButtonStyle {

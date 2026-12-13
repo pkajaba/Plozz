@@ -74,6 +74,48 @@ final class MobileDiagnosticsLayoutTests: XCTestCase {
         XCTAssertFalse(text.contains("4K"), text)
     }
 
+    /// A phone on its side keeps the Info band's columns, with the actions in a
+    /// column beside the synopsis rather than a row beneath it.
+    ///
+    /// With song recognition on, the still is dropped to leave room for a match,
+    /// and the card used to fold into the portrait column inside its fixed
+    /// ~112pt band: a 44pt button row under the text left the synopsis less than
+    /// one clipped line. Both shapes — with and without the still — must show
+    /// the end of a few-line synopsis.
+    func testPhoneLandscapeInfoShowsTheWholeSynopsisBesideItsActions() throws {
+        let model = PlayerControlsModel()
+        model.infoCard.headline = "Opening Night"
+        model.infoCard.overview = "After a costume party goes wrong, a stagehand and an understudy "
+            + "have one night to rescue the opening performance before the critics arrive, "
+            + "and nothing about their plan survives the first act intact."
+        model.infoCard.releaseLabel = "21 Nov 2026"
+        model.infoCard.hasNextEpisode = true
+        // A 393pt-tall phone in landscape, measured inside its safe-area margins.
+        let width: CGFloat = 734
+        for pairWidth in [CGFloat?.none, width] {
+            let metrics = PlayerCardMetrics.resolved(forWidth: 852, height: 393, infoPairWidth: pairWidth)
+            XCTAssertFalse(metrics.isVertical)
+            XCTAssertEqual(metrics.showsThumbnail, pairWidth == nil)
+            let renderer = ImageRenderer(content:
+                InfoAudioFixture(model: model)
+                    .environment(\.playerCardMetrics, metrics)
+                    .environment(\.mediaBadgeScale, metrics.badgeScale)
+                    .environment(\.themePalette, .dark)
+                    .environment(\.locale, Locale(identifier: "en_US"))
+                    .frame(width: width)
+                    .background(.black)
+            )
+            renderer.scale = 3
+            let image = try XCTUnwrap(renderer.cgImage)
+            attach(image, name: "Phone landscape Info, thumbnail \(metrics.showsThumbnail)")
+            XCTAssertEqual(CGFloat(image.height) / renderer.scale, metrics.cardHeight, accuracy: 1)
+            let text = try recognizedText(image)
+            XCTAssertTrue(text.contains("Opening Night"), text)
+            XCTAssertTrue(text.contains("intact"), "The synopsis must not be clipped: \(text)")
+            XCTAssertTrue(text.contains("21 Nov 2026"), text)
+        }
+    }
+
     func testDiagnosticsClearlySeparateCurrentStreamOriginalFileAndNetworkRate() throws {
         var diagnostics = PlaybackDiagnostics.base(from: .init(
             video: .init(codec: "h264", width: 426, height: 230, videoRangeType: "SDR"),

@@ -6,7 +6,8 @@ import MetadataKit
 
 /// The Info panel's now-playing card: a 16:9 thumbnail, the episode headline +
 /// overview, a metadata/badge row, and the right-hand action column (Restart ·
-/// Previous · Next Episode) with a bottom-pinned Playback Info toggle.
+/// Previous · Next Episode) with a bottom-pinned Playback Info toggle. On touch
+/// the column holds labeled buttons stacked instead — see `touchActionColumn`.
 ///
 /// Extracted from `PlayerControls` as a standalone view: it takes the controls
 /// model + options actions, a binding to the shared focus slot (so its buttons
@@ -126,7 +127,12 @@ struct InfoPanelView: View {
             }
         ) {
             Group {
-                if metrics.showsThumbnail {
+                // The band keeps its columns even when the still is dropped (a
+                // phone on its side with song recognition on). Folding into the
+                // phone column there stacked a 44pt button row under the text
+                // inside a fixed ~112pt band, leaving the synopsis less than a
+                // line; beside the text, the actions cost it no height at all.
+                if metrics.showsThumbnail || !metrics.isVertical {
                     regularBody(thumbRadius: thumbRadius, thumbHeight: metrics.contentHeight)
                         .padding(contentPad)
                 } else {
@@ -314,7 +320,9 @@ struct InfoPanelView: View {
 
     private func regularBody(thumbRadius: CGFloat, thumbHeight: CGFloat) -> some View {
         HStack(alignment: .top, spacing: metrics.columnSpacing) {
-            infoThumbnail(cornerRadius: thumbRadius, height: thumbHeight)
+            if metrics.showsThumbnail {
+                infoThumbnail(cornerRadius: thumbRadius, height: thumbHeight)
+            }
 
             VStack(alignment: .leading, spacing: 6) {
                 Text(model.infoCard.headline.isEmpty ? "Now Playing" : model.infoCard.headline)
@@ -351,7 +359,16 @@ struct InfoPanelView: View {
                         .foregroundStyle(foreground.opacity(0.82))
                         // Four lines now that the card is 40pt taller. Still a
                         // cap rather than a reservation — see the note above.
+                        #if os(iOS)
+                        // No count on touch: the action column no longer shares
+                        // this column's height, so the synopsis takes every line
+                        // the card has and ends in an ellipsis only when it
+                        // genuinely runs out. A fixed cap left lines of empty
+                        // card under a phone's three.
+                        .lineLimit(nil)
+                        #else
                         .lineLimit(metrics.overviewLineLimit)
+                        #endif
                         .truncationMode(.tail)
                         .padding(.top, 1)
                         .layoutPriority(1)
@@ -389,6 +406,10 @@ struct InfoPanelView: View {
             // card beside it. The text column takes the whole remainder now, and
             // the HStack's own spacing does what the Spacer was for.
 
+            #if os(iOS)
+            touchActionColumn
+                .frame(height: thumbHeight, alignment: .top)
+            #else
             // Right column: icon action row pinned top, Playback Info toggle
             // pinned bottom. Both are full-width focus sections so a Down press
             // from ANY top button (even the left-most Restart) routes to Playback
@@ -433,8 +454,126 @@ struct InfoPanelView: View {
             }
             .frame(height: thumbHeight, alignment: .topTrailing)
             .fixedSize(horizontal: true, vertical: false)
+            #endif
         }
     }
+
+    #if os(iOS)
+    /// The touch card's right-hand column: labeled buttons stacked one above
+    /// another, Apple TV-app style, rather than the icon row tvOS uses.
+    ///
+    /// On a remote the icon row expands to show the focused label, so it never
+    /// needs a label at rest. A finger has no focus to reveal it, so an icon row
+    /// on touch is a row of guesses — labeled buttons say what they do.
+    ///
+    /// The card's height is fixed, and four 44pt buttons only fit on a tablet.
+    /// `ViewThatFits` drops labels in order of how often a button is reached for
+    /// while watching: Playback Info and Previous fold into an icon row first,
+    /// then Restart, leaving Next Episode (or Restart for a film) as the one
+    /// labeled action that always survives. The text column beside it keeps the
+    /// card's full height in every case, which is what lets the synopsis be read.
+    private var touchActionColumn: some View {
+        ViewThatFits(in: .vertical) {
+            touchActionStack(labeled: [.next, .restart, .previous, .stats], icons: [])
+            touchActionStack(labeled: [.next, .restart], icons: [.previous, .stats])
+            touchActionStack(labeled: [.next], icons: [.restart, .previous, .stats])
+            touchActionStack(labeled: [], icons: [.restart, .previous, .next, .stats])
+        }
+    }
+
+    private enum TouchInfoAction: CaseIterable {
+        case next, restart, previous, stats
+    }
+
+    /// The available actions out of `wanted`, keeping their order.
+    private func available(_ wanted: [TouchInfoAction]) -> [TouchInfoAction] {
+        wanted.filter { action in
+            switch action {
+            case .next: model.infoCard.hasNextEpisode
+            case .previous: model.infoCard.hasPreviousEpisode
+            case .restart, .stats: true
+            }
+        }
+    }
+
+    private func touchActionStack(
+        labeled: [TouchInfoAction], icons: [TouchInfoAction]
+    ) -> some View {
+        let labeled = available(labeled)
+        let iconRow = available(icons)
+        return VStack(alignment: .trailing, spacing: 8) {
+            ForEach(labeled, id: \.self) { action in
+                touchInfoButton(action, labeled: true)
+            }
+            if !iconRow.isEmpty {
+                HStack(spacing: 8) {
+                    ForEach(iconRow, id: \.self) { action in
+                        touchInfoButton(action, labeled: false)
+                    }
+                }
+            }
+        }
+        // Every labeled button takes the width of the widest, so the column
+        // reads as one block rather than a ragged stack of capsules.
+        .fixedSize(horizontal: true, vertical: true)
+    }
+
+    @ViewBuilder
+    private func touchInfoButton(_ action: TouchInfoAction, labeled: Bool) -> some View {
+        switch action {
+        case .next:
+            touchInfoButton(title: "Next Episode", icon: "forward.end.fill",
+                            prominent: true, labeled: labeled, slot: .infoNext) {
+                actions.playNextEpisode()
+            }
+        case .restart:
+            touchInfoButton(title: "Restart", icon: "arrow.counterclockwise",
+                            prominent: false, labeled: labeled, slot: .infoRestart) {
+                actions.restart()
+                onClose()
+            }
+        case .previous:
+            touchInfoButton(title: "Previous", icon: "backward.end.fill",
+                            prominent: false, labeled: labeled, slot: .infoPrev) {
+                actions.playPreviousEpisode()
+            }
+        case .stats:
+            touchInfoButton(title: "Playback Info", icon: "cpu",
+                            prominent: model.diagnosticsEnabled, labeled: labeled, slot: .infoStats) {
+                model.diagnosticsEnabled.toggle()
+            }
+        }
+    }
+
+    private func touchInfoButton(
+        title: LocalizedStringResource,
+        icon: String,
+        prominent: Bool,
+        labeled: Bool,
+        slot: PlayerControls.FocusSlot,
+        action: @escaping () -> Void
+    ) -> some View {
+        Group {
+            if labeled {
+                Button(action: action) {
+                    Label { Text(title) } icon: { Image(systemName: icon) }
+                        .font(metrics.actionFont)
+                        .lineLimit(1)
+                        .frame(maxWidth: .infinity)
+                }
+                .playerTouchPanelWideAction()
+            } else {
+                Button(action: action) {
+                    Image(systemName: icon).font(metrics.actionFont)
+                }
+                .playerTouchPanelAction()
+            }
+        }
+        .accessibilityAddTraits(prominent ? .isSelected : [])
+        .accessibilityLabel(Text(title))
+        .focused($focus, equals: slot)
+    }
+    #endif
 
     private func infoThumbnail(cornerRadius: CGFloat, height: CGFloat) -> some View {
         PlayerInfoArtwork(
