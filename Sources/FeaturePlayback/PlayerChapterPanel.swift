@@ -237,9 +237,18 @@ struct PlayerMediaArtworkLayout: Layout {
 
     func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout Void) {
         let width = max(1, bounds.width - inset * 2)
+        // Fill the height the card reserved for artwork rather than deriving it
+        // from the width. The rail rounds each slot to a whole number of cards,
+        // usually narrowing it, and `width / aspectRatio` then fell short of the
+        // band: a strip of empty glass under every Continue Watching card. The
+        // artwork fills its frame, so the slot's small change of shape is a crop
+        // of a few percent at the sides, not a letterbox.
+        let hasCaption = subviews.count > 1
+        let captionHeight = hasCaption ? subviews[1].sizeThatFits(.unspecified).height : 0
+        let artworkHeight = max(1, bounds.height - inset * 2 - (hasCaption ? spacing + captionHeight : 0))
         subviews[0].place(
             at: CGPoint(x: bounds.minX + inset, y: bounds.minY + inset), anchor: .topLeading,
-            proposal: ProposedViewSize(width: width, height: width / aspectRatio)
+            proposal: ProposedViewSize(width: width, height: artworkHeight)
         )
         if subviews.count > 1 {
             subviews[1].place(

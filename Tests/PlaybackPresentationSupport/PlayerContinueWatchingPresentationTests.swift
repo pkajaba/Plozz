@@ -167,6 +167,54 @@ final class PlayerContinueWatchingPresentationTests: XCTestCase {
         }
     }
 
+    /// The rail rounds each slot to a whole number of cards, usually narrowing it.
+    /// Artwork sized from that narrower width used to stop short of the band,
+    /// leaving empty glass under every framed Continue Watching card. It must
+    /// fill the card's full height, inset evenly on all four sides.
+    func testArtworkFillsTheBandWhenTheRailNarrowsTheSlot() async throws {
+        let scene = try XCTUnwrap(UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+            .first { $0.activationState == .foregroundActive })
+        let previous = scene.windows.first(where: \.isKeyWindow)
+        let window = UIWindow(windowScene: scene)
+        defer {
+            window.isHidden = true
+            window.rootViewController = nil
+            previous?.makeKeyAndVisible()
+        }
+        let size = CGSize(width: 844, height: 390)
+        let metrics = PlayerCardMetrics.resolved(forWidth: size.width, height: size.height)
+        let preferred = metrics.contentHeight * 16 / 9 + metrics.contentPadding * 2
+        // Room for 2.6 preferred cards: the rail rounds up to three, narrower ones.
+        let viewport = MediaRailViewport(
+            width: preferred * 2.6 + metrics.columnSpacing * 2, spacing: metrics.columnSpacing
+        )
+        let layout = PlayerMediaArtworkLayout(
+            height: metrics.cardHeight, inset: metrics.contentPadding,
+            cornerRadius: metrics.panelCornerRadius, viewport: viewport
+        )
+        let probe = PlayerArtworkInsetsProbe()
+        let host = UIHostingController(rootView:
+            layout {
+                Color.cyan
+                    .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { probe.artwork = $0 }
+            }
+            .onGeometryChange(for: CGRect.self, of: { $0.frame(in: .global) }) { probe.card = $0 }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+        )
+        host.safeAreaRegions = []
+        window.frame = CGRect(origin: .zero, size: size)
+        window.rootViewController = host
+        window.makeKeyAndVisible()
+        host.view.frame = window.bounds
+        window.layoutIfNeeded()
+        try await Task.sleep(for: .milliseconds(50))
+        XCTAssertLessThan(probe.card.width, preferred - 1, "The fixture must narrow the slot")
+        XCTAssertEqual(probe.card.height, metrics.cardHeight, accuracy: 0.5)
+        XCTAssertEqual(probe.artwork.height, metrics.contentHeight, accuracy: 0.5)
+        XCTAssertEqual(probe.card.maxY - probe.artwork.maxY, metrics.contentPadding, accuracy: 0.5)
+        XCTAssertEqual(probe.card.maxX - probe.artwork.maxX, metrics.contentPadding, accuracy: 0.5)
+    }
+
     func testHostedPresentationPreservesContinueWatchingPreferences() {
         var source = EnvironmentValues()
         source.plozzContinueWatchingPresentation.artworkStyle = .portraitPosters
