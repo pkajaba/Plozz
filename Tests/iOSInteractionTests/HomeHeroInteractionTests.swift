@@ -291,6 +291,12 @@ final class HomeHeroInteractionTests: XCTestCase {
             let initialFrame = profile.frame
             XCTAssertEqual(initialFrame.width, 44, accuracy: 1)
             XCTAssertEqual(initialFrame.height, 44, accuracy: 1)
+            // Home is named top-left like every other tab, on the profile's row.
+            let title = app.staticTexts["home-page-title"]
+            XCTAssertTrue(title.exists, app.debugDescription)
+            XCTAssertEqual(title.label, "Home")
+            XCTAssertEqual(title.frame.midY, initialFrame.midY, accuracy: 4)
+            XCTAssertLessThan(title.frame.maxX, initialFrame.minX)
             profile.tap()
             XCTAssertTrue(app.staticTexts["hero-settings-count"].wait(for: \.label, toEqual: "1", timeout: 5))
             let unmute = app.buttons["Unmute trailer"]

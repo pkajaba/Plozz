@@ -1,4 +1,5 @@
 #if os(iOS)
+import CoreModels
 import CoreUI
 import FeatureHomeCore
 import SwiftUI
@@ -161,10 +162,27 @@ struct PlozziOSHomePageActions: View {
     let isMuted: Bool
     let onToggleMute: () -> Void
     let onShowSettings: () -> Void
+    private var navigationTitles = NavigationTitles()
+
+    init(
+        showsAudio: Bool, isMuted: Bool,
+        onToggleMute: @escaping () -> Void, onShowSettings: @escaping () -> Void
+    ) {
+        self.showsAudio = showsAudio
+        self.isMuted = isMuted
+        self.onToggleMute = onToggleMute
+        self.onShowSettings = onShowSettings
+    }
 
     var body: some View {
+        // The same title-and-actions row as Search, Downloads and Discover
+        // (`PlozziOSPageHeader`), so every tab opens with its name top-left.
+        // Theme-coloured like the hero's own text: the hero's scrim follows
+        // the colour scheme (white in light mode), so a fixed white title
+        // would vanish in light mode.
         HStack(spacing: PlozziOSPageHeaderLayout.actionSpacing) {
-            Spacer(minLength: 0)
+            PlozziOSPageHeading(navigationTitles(NavigationLibraryLayout.homeKey, default: Text("Home")))
+                .accessibilityIdentifier("home-page-title")
             if showsAudio {
                 PlozziOSHeroAudioMuteToolbarButton(isMuted: isMuted, onToggle: onToggleMute)
                     .plozziOSPageAction()

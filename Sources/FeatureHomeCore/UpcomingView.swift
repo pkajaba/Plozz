@@ -73,6 +73,7 @@
         @State private var showingCalendar = false
         private let interval: DateInterval
         private let trailingToolbar: TrailingToolbar
+        private var navigationTitles = NavigationTitles()
 
         public init(
             model: UpcomingFeedModel, interval: DateInterval,
@@ -224,7 +225,11 @@
                 .padding(.leading, navigationInset)
                 .padding(.top, topNavigationInsets.top)
                 #else
-                .navigationTitle(Text(verbatim: ""))
+                // Named like every other tab. `.inlineLarge` keeps the large
+                // title in the bar beside the calendar and filter buttons
+                // rather than at the top of the list: the agenda opens scrolled
+                // to today, so a title inside it would start off-screen.
+                .navigationTitle(navigationTitles(NavigationLibraryLayout.upcomingKey, default: Text("Upcoming")))
                 .toolbarTitleDisplayMode(.inlineLarge)
                 .toolbar {
                     ToolbarItemGroup(placement: .topBarTrailing) {
