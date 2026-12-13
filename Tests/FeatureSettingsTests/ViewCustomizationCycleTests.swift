@@ -268,7 +268,9 @@ final class ViewCustomizationCycleTests: XCTestCase {
         }
     }
 
-    func testLabelIllustrationsKeepGeometryStableWithoutDrawingEmptyFramesAsCaptions() throws {
+    /// Hidden labels give their height back rather than leaving a blank band
+    /// under the row; the artwork itself stays where it was.
+    func testLabelIllustrationsCollapseHiddenCaptionsWithoutMovingArtwork() throws {
         let metrics = PlozzMetrics(density: .standard)
         for page in CardCaptionSettingsPage.allCases {
             let preview = CardLabelScopePreview.snapshot(
@@ -285,7 +287,8 @@ final class ViewCustomizationCycleTests: XCTestCase {
                     row: hidden, preview: preview, style: .framed, metrics: metrics,
                     playbackDetails: .detailed, viewportWidth: 1920
                 )
-                XCTAssertEqual(shown.height, off.height)
+                XCTAssertLessThan(off.height, shown.height)
+                XCTAssertEqual(off.height, try XCTUnwrap(off.cards.last).surface.maxY, accuracy: 0.001)
                 XCTAssertEqual(shown.cards.map(\.artwork), off.cards.map(\.artwork))
                 XCTAssertLessThan(try XCTUnwrap(off.cards.first).surface.height,
                                   try XCTUnwrap(shown.cards.first).surface.height)

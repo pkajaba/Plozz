@@ -607,7 +607,10 @@ struct SettingsIllustrationCardGeometry {
         let captionBlock = captionGap + captionHeight * 1.75 + captionLineGap
             + (isEpisode ? 2 * (captionHeight * 0.75 + captionLineGap) : 0)
         let surfaceHeight = artworkHeight + inset * 2 + (row.showsLabels ? captionBlock : 0)
-        let rowHeight = artworkHeight + inset * 2 + captionBlock
+        // A row without labels is only as tall as its cards, as on the real
+        // Home page. Reserving the caption block anyway left a blank band under
+        // label-less rows (Continue Watching on series artwork, in Mixed).
+        let rowHeight = surfaceHeight
         let rows = preview.isGrid ? 2 : 1
         gap = spacing
         height = CGFloat(rows) * rowHeight + CGFloat(rows - 1) * max(8, metrics.gridSpacing * scale)

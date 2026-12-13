@@ -48,6 +48,12 @@ struct ViewPreferenceChoiceRow: View {
                     }
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
+                // The group pads controls by only 4pt and relies on the 52pt
+                // minimum height to centre a single line. A row that wraps or
+                // shows its detail outgrows that minimum, and its text then sat
+                // 4pt from the group's edge. Top up to the standard row inset;
+                // a one-line row still fits inside the minimum unchanged.
+                .padding(.vertical, MobileSettingsMetrics.rowVerticalInset - MobileSettingsMetrics.controlVerticalInset)
                 Image(systemName: "checkmark")
                     .opacity(isSelected ? 1 : 0)
                     .accessibilityHidden(true)
@@ -98,7 +104,15 @@ private struct ViewCustomizationLinkLabel: View {
                         .background(.quaternary, in: Capsule())
                 }
             }
+            #if os(iOS)
+            // The same disclosure mark as every other drill-in row on the page.
+            Image(systemName: "chevron.forward")
+                .font(.caption.weight(.semibold))
+                .settingsRowSecondary()
+                .accessibilityHidden(true)
+            #else
             Image(systemName: "chevron.right").accessibilityHidden(true)
+            #endif
         }
         #if os(tvOS)
         .settingsFormRowLayout()

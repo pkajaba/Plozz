@@ -34,12 +34,17 @@ public struct ArtworkSettingsControls: View {
                 .font(.subheadline)
                 .foregroundStyle(palette.secondaryText)
                 .textCase(nil)
+                // Aligned with the rows below it and with the page's footers,
+                // not with the group's outer edge.
+                .padding(.horizontal, MobileSettingsMetrics.rowInset)
                 .accessibilityIdentifier("artwork-preset-heading")
         }
         SettingsSectionGroup {
             customizationLink
         }
-        .padding(.top, 16)
+        // The List puts no row spacing across a Section boundary, so this
+        // supplies the same gap every other pair of groups on the page gets.
+        .padding(.top, MobileSettingsMetrics.sectionSpacing)
         #endif
     }
 
